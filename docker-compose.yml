@@ -1,0 +1,19 @@
+# Runs Neo4j Community in Docker, so nobody installs a database on their laptop.
+#   docker compose up -d    start it (downloads the image the first time)
+#   docker compose stop     stop it; the graph stays in the volume
+# Compose reads NEO4J_PASSWORD from .env automatically.
+
+services:
+  neo4j:
+    image: neo4j:5.26.35-community
+    ports:
+      # 127.0.0.1 keeps both ports reachable from this laptop only, not the network
+      - "127.0.0.1:7474:7474" # Neo4j Browser: http://localhost:7474
+      - "127.0.0.1:7687:7687" # Bolt: what the Python driver connects to
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in .env}
+    volumes:
+      - neo4j_data:/data
+
+volumes:
+  neo4j_data:
