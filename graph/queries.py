@@ -14,7 +14,7 @@ def assets_exposed_to(driver: Driver, vuln_id: str) -> list[dict]:
 
 
 def top_vulnerabilities(driver: Driver, limit: int | None) -> list[dict]:
-    """Return the riskiest vulnerabilities, known-exploited first, with how many assets each reaches.
+    """Return the riskiest vulnerabilities, known-exploited first, with the names of the assets each reaches.
 
     Pass limit=None to get all of them.
     """

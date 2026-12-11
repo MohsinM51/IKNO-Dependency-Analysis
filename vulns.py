@@ -8,6 +8,6 @@ def run_grype(sbom_path: Path, output_dir: Path) -> Path:
     raise NotImplementedError
 
 
-def parse_report(report_path: Path) -> dict:
+def parse_grype(grype_path: Path) -> dict:
     """Read a Grype JSON report and return the vulnerabilities and affects parts of schema.json."""
     raise NotImplementedError

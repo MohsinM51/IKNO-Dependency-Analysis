@@ -26,7 +26,7 @@ REPORTS_DIR = ROOT / "reports"
 def run_scan(driver: Driver, args: argparse.Namespace) -> None:
     sbom_path = sbom.run_syft(args.target, OUTPUT_DIR)
     grype_path = vulns.run_grype(sbom_path, OUTPUT_DIR)
-    scan = sbom.parse_sbom(sbom_path) | vulns.parse_report(grype_path)  # one scan result, as in schema.json
+    scan = sbom.parse_sbom(sbom_path) | vulns.parse_grype(grype_path)  # one scan result, as in schema.json
     loader.load_scan(driver, scan)
     print(f"{args.target}: {len(scan['packages'])} packages, {len(scan['vulnerabilities'])} vulnerabilities")
 
@@ -54,30 +54,40 @@ def print_table(rows: list[dict]) -> None:
         print("No results.")
         return
     headers = list(rows[0])
-    table = [headers] + [[str(row[header]) for header in headers] for row in rows]
+    table = [headers]
+    for row in rows:
+        table.append(["-" if row[header] is None else str(row[header]) for header in headers])
     widths = [max(len(cell) for cell in column) for column in zip(*table)]
     for cells in table:
         print("  ".join(cell.ljust(width) for cell, width in zip(cells, widths)).rstrip())
 
 
+def positive_int(text: str) -> int:
+    """argparse type for --limit: a whole number of 1 or more."""
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="cli.py", description="Find which of your systems a vulnerability reaches.")
+    parser = argparse.ArgumentParser(description="Find which of your systems a vulnerability reaches.")
     commands = parser.add_subparsers(required=True, metavar="command")
 
-    command = commands.add_parser("scan", help="add an image or folder to the inventory")
+    command = commands.add_parser("scan", help="add a system (Docker image or folder) to the inventory")
     command.add_argument("target", help="Docker image (e.g. php:7.4-apache) or folder path")
     command.set_defaults(handler=run_scan)
 
-    command = commands.add_parser("find", help="list every asset that contains a package")
+    command = commands.add_parser("find", help="list every system that contains a package")
     command.add_argument("package", help="package name, or part of one (e.g. php)")
     command.set_defaults(handler=run_find)
 
-    command = commands.add_parser("exposure", help="show every asset a vulnerability reaches")
+    command = commands.add_parser("exposure", help="show every system a vulnerability reaches")
     command.add_argument("vuln_id", metavar="vuln-id", help="e.g. CVE-2024-4577")
     command.set_defaults(handler=run_exposure)
 
     command = commands.add_parser("top", help="the riskiest vulnerabilities, known-exploited first")
-    command.add_argument("--limit", type=int, default=10, help="how many to show (default: 10)")
+    command.add_argument("--limit", type=positive_int, default=10, help="how many to show (default: 10)")
     command.set_defaults(handler=run_top)
 
     command = commands.add_parser("report", help="write the full report to reports/")

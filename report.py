@@ -4,5 +4,5 @@ from pathlib import Path
 
 
 def write_report(vulnerabilities: list[dict], reports_dir: Path) -> list[Path]:
-    """Write report-<date>.md and report-<date>.json in fix-first order, return both paths."""
+    """Write report-<date>.md and report-<date>.json, keeping the given order, and return both paths."""
     raise NotImplementedError

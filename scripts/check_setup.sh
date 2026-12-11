@@ -5,7 +5,8 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1 # run from the repo root, wherever it's called from
 
-SYFT_VERSION="1.57.2" # keep in sync with the README
+# Pinned tool versions. Keep both in sync with the README.
+SYFT_VERSION="1.57.2"
 GRYPE_VERSION="0.122.1"
 PYTHON=".venv/bin/python"
 
@@ -34,10 +35,7 @@ check "Syft $SYFT_VERSION" test "$(tool_version syft)" = "$SYFT_VERSION"
 check "Grype $GRYPE_VERSION" test "$(tool_version grype)" = "$GRYPE_VERSION"
 check "Docker is running" docker info
 check ".env exists" test -f .env
-check "Neo4j accepts the login in .env" "$PYTHON" -c '
-from graph.db import connect
-with connect() as driver:
-    driver.verify_connectivity()'
+check "Neo4j accepts the login in .env" "$PYTHON" -c 'from graph.db import connect; connect().close()'
 
 if ((failures > 0)); then
   echo "$failures check(s) failed."

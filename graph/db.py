@@ -7,9 +7,11 @@ from neo4j import Driver, GraphDatabase
 
 
 def connect() -> Driver:
-    """Return a driver for the Neo4j database configured in .env."""
+    """Return a driver that has already reached Neo4j, so a stopped container or wrong password fails here."""
     load_dotenv()
-    return GraphDatabase.driver(
+    driver = GraphDatabase.driver(
         os.environ["NEO4J_URI"],
         auth=(os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"]),
     )
+    driver.verify_connectivity()
+    return driver
