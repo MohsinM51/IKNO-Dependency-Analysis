@@ -1,111 +1,90 @@
-# ikno
+# IKNO Dependency Analysis
 
-A vulnerability blast-radius analyzer. Give it a starting point, such as a vulnerable dependency, a compromised host, or a leaked credential, and it maps everything reachable from there: which services depend on the affected package, which hosts can talk to which, and what sits in between. The output is a ranked "blast radius" graph that answers one question: if this one thing gets hit, what else falls?
+When a critical vulnerability drops, which of our systems are exposed? IKNO scans Docker images and folders, keeps an inventory of every package in a Neo4j graph, and answers that question with one command.
 
-## Features
-
-- Builds a full dependency tree from a codebase or lockfile (SBOM via Syft)
-- Matches every dependency against live CVE data (Grype and the OSV.dev API)
-- Scans the lab network for hosts, open ports and services (Nmap)
-- Joins dependencies and network topology in one Neo4j graph
-- Shortest-path Cypher queries trace how a compromise cascades to everything downstream
-- Ranks CVEs by exploit probability (EPSS scores) so the worst exposure surfaces first
-- Outputs a markdown/JSON report of the findings
-
-## Architecture
-
-Two pipelines feed one graph:
+## How it works
 
 ```
-                        +------------------+
-  repo / lockfile --> Syft (SBOM) --> Grype / OSV API
-                                            |
-                                            v
-                                       +---------+      shortest-path
-                                       |  Neo4j  | -->  blast-radius
-                                       |  graph  |      queries + report
-                                       +---------+
-                                            ^
-  lab network --> Nmap scan --> python-nmap +
-  (hosts, ports, services)    (parsed JSON)
+image or folder → Syft (SBOM) → Grype (vulnerabilities) → Neo4j graph → answers
 ```
 
-- **Dependency pipeline:** Syft generates an SBOM, then Grype and the OSV API match each package to known CVEs.
-- **Network pipeline:** Nmap scans the lab environment; the parsed results become host and connection nodes.
-- **Graph:** both pipelines write to Neo4j through one shared JSON schema for nodes and edges, so a package CVE and a network path can be traversed in the same query.
+1. **Syft** lists every package in the target.
+2. **Grype** matches those packages against known vulnerabilities, with severity, EPSS, the CISA KEV flag, fix versions and a risk score.
+3. **The loader** writes the result into Neo4j: assets contain packages, vulnerabilities affect packages.
+4. **The queries** follow those links across every system scanned so far.
 
-## Tech stack
+## Commands
 
-| Piece | Tool |
+| Command | Question it answers |
 | --- | --- |
-| Language | Python 3.12 |
-| SBOM generation | Syft |
-| CVE matching | Grype, OSV.dev API |
-| Network scanning | Nmap (via python-nmap) |
-| Graph database | Neo4j Community (Docker) |
-| Blast-radius queries | Cypher shortest paths |
-| Exploit ranking | EPSS API |
-| Environment | Docker Compose |
+| `python cli.py scan <image-or-folder>` | Add this system to the inventory. A re-scan replaces the old snapshot. |
+| `python cli.py find <package>` | Which systems run this package at all? |
+| `python cli.py exposure <vuln-id>` | Which systems does this vulnerability reach, and what's the fix? |
+| `python cli.py top [--limit N]` | What should we fix first? |
+| `python cli.py report` | Write the full report to `reports/` as Markdown and JSON. |
 
-## Getting started
+The lab targets are `php:7.4-apache`, `vulnerables/web-dvwa`, `bkimminich/juice-shop` and this repo's own folder. To explore the graph visually, open the Neo4j Browser at http://localhost:7474.
 
-### Prerequisites
+## Setup
 
-- Docker and Docker Compose
-- Syft (`brew install syft`, or see the Syft docs)
-- Grype (`brew install grype`)
-- Nmap
+You need Python 3.12, Docker Desktop and these exact tool versions:
 
-### Setup
+| Tool | Version |
+| --- | --- |
+| Syft | 1.57.2 |
+| Grype | 0.122.1 |
+
+On Windows, install WSL2 (Ubuntu) and run everything inside it.
 
 ```bash
-git clone https://github.com/<your-username>/ikno.git
-cd ikno
-docker compose up -d        # starts Neo4j
+# Syft and Grype, pinned (installs to ~/.local/bin, which must be on your PATH)
+curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b ~/.local/bin v1.57.2
+curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b ~/.local/bin v0.122.1
+grype db update
+
+# Python libraries, inside a venv
+python3.12 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+
+# Local settings, then start Neo4j
+cp .env.example .env     # set your own password in .env
+docker compose up -d
+
+# Every line should say OK
+bash scripts/check_setup.sh
 ```
 
-## Usage
-
-Point it at the sample lab (a demo repo plus a few services in Docker Compose):
-
-```bash
-# 1. Scan dependencies and match CVEs
-python -m ikno deps --target ./sample-repo
-
-# 2. Scan the lab network
-python -m ikno net --target 172.18.0.0/24
-
-# 3. Ask the graph: what falls if this node is compromised?
-python -m ikno blast --from "pkg:openssl@1.1.1"
-```
-
-The report lists every node reachable from the starting point, ranked by EPSS score.
-
-## Project structure
+## Project layout
 
 ```
-ikno/
-├── deps/       # Syft + Grype/OSV pipeline
-├── net/        # Nmap scanning and parsing
-├── graph/      # Neo4j loader and Cypher queries
-├── schema/     # shared JSON schema for nodes and edges
-├── lab/        # Docker Compose sample environment
-└── report/     # markdown/JSON report generation
+├── cli.py                 the commands you type
+├── sbom.py                runs Syft: packages and dependency links
+├── vulns.py               runs Grype: vulnerabilities and what they affect
+├── graph/
+│   ├── db.py              opens the Neo4j connection from .env
+│   ├── loader.py          writes one scan result into the graph
+│   └── queries.py         find, exposure, top
+├── report.py              query results to reports/*.md and *.json
+├── schema.json            the scan result contract between scanner and graph
+├── docker-compose.yml     runs Neo4j
+├── scripts/check_setup.sh is this laptop ready?
+├── requirements.txt       pinned Python libraries
+└── .env.example           template for your local .env
 ```
 
 ## Roadmap
 
-- [ ] Dependency pipeline: SBOM to CVE list
-- [ ] Network pipeline: Nmap to parsed topology
-- [ ] Shared node/edge schema
-- [ ] Neo4j loader and shortest-path queries
-- [ ] EPSS-based ranking
-- [ ] FastAPI dashboard for the graph
+MVP target: 24 December 2026.
+
+- [ ] `sbom.py` and `vulns.py`: turn an image into one scan result
+- [ ] `graph/loader.py` and `graph/queries.py`: load it and answer find, exposure and top
+- [ ] `report.py`: Markdown and JSON reports
+- [ ] After the MVP: CI/CD, network scanning with Nmap, OSV, fix plans and what-if simulations, a dashboard
 
 ## Contributors
 
-Built by two collaborators: one on the dependency/CVE pipeline, one on the network and graph side.
+Built by two collaborators: one on the scanner side, one on the graph side.
 
 ## License
 
