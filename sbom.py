@@ -9,5 +9,8 @@ def run_syft(target: str, output_dir: Path) -> Path:
 
 
 def parse_sbom(sbom_path: Path) -> dict:
-    """Read a Syft JSON SBOM and return the asset, packages and depends_on parts of schema.json."""
+    """Read a Syft JSON SBOM and return the asset, packages and depends_on parts of schema.json.
+
+    Skip packages that have no purl, and name a folder asset by its absolute path.
+    """
     raise NotImplementedError

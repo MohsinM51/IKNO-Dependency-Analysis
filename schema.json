@@ -12,9 +12,9 @@
       "required": ["name", "type", "scanned_at"],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "description": "Image name or folder path, e.g. php:7.4-apache" },
-        "type": { "enum": ["image", "folder"] },
-        "scanned_at": { "type": "string", "format": "date-time" }
+        "name": { "type": "string", "description": "The unique key: image name (e.g. php:7.4-apache) or absolute folder path, never a relative one like ." },
+        "type": { "enum": ["image", "directory"], "description": "As Syft reports it" },
+        "scanned_at": { "type": "string", "format": "date-time", "description": "UTC with offset, e.g. 2026-12-20T10:00:00+00:00" }
       }
     },
     "packages": {
@@ -25,7 +25,7 @@
         "required": ["purl", "name", "version", "type"],
         "additionalProperties": false,
         "properties": {
-          "purl": { "type": "string", "description": "Package URL, the unique key, e.g. pkg:deb/debian/openssl@1.1.1n" },
+          "purl": { "type": "string", "minLength": 1, "description": "Package URL, the unique key, e.g. pkg:deb/debian/openssl@1.1.1n" },
           "name": { "type": "string" },
           "version": { "type": "string" },
           "type": { "type": "string", "description": "Ecosystem, e.g. deb, apk, npm, python" }
@@ -40,8 +40,8 @@
         "required": ["from", "to"],
         "additionalProperties": false,
         "properties": {
-          "from": { "type": "string", "description": "purl of the package that needs it" },
-          "to": { "type": "string", "description": "purl of the package it needs" }
+          "from": { "type": "string", "minLength": 1, "description": "purl of the package that needs it" },
+          "to": { "type": "string", "minLength": 1, "description": "purl of the package it needs" }
         }
       }
     },
@@ -75,7 +75,7 @@
         "additionalProperties": false,
         "properties": {
           "vuln_id": { "type": "string" },
-          "purl": { "type": "string" },
+          "purl": { "type": "string", "minLength": 1 },
           "fixed_in": { "type": ["string", "null"], "description": "First version with the fix, if there is one" },
           "fix_state": { "enum": ["fixed", "not-fixed", "wont-fix", "unknown"] }
         }
