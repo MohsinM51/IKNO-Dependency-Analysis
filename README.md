@@ -49,7 +49,7 @@ pip install -r requirements.txt
 
 # Local settings, then start Neo4j
 cp .env.example .env     # set your own password in .env
-docker compose up -d
+docker compose up -d     # Neo4j needs about 30 seconds to start
 
 # Every line should say OK
 bash scripts/check_setup.sh
