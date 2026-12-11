@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scan result",
+  "description": "One scan of one asset: the contract between the scanner side (sbom.py + vulns.py) and the graph side (graph/loader.py). Tell the other person before changing it.",
+  "type": "object",
+  "required": ["asset", "packages", "depends_on", "vulnerabilities", "affects"],
+  "additionalProperties": false,
+  "properties": {
+    "asset": {
+      "description": "The system that was scanned.",
+      "type": "object",
+      "required": ["name", "type", "scanned_at"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "Image name or folder path, e.g. php:7.4-apache" },
+        "type": { "enum": ["image", "folder"] },
+        "scanned_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "packages": {
+      "description": "Every package found in the asset.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["purl", "name", "version", "type"],
+        "additionalProperties": false,
+        "properties": {
+          "purl": { "type": "string", "description": "Package URL, the unique key, e.g. pkg:deb/debian/openssl@1.1.1n" },
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "type": { "type": "string", "description": "Ecosystem, e.g. deb, apk, npm, python" }
+        }
+      }
+    },
+    "depends_on": {
+      "description": "Direct dependency links only, where Syft can tell.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "from": { "type": "string", "description": "purl of the package that needs it" },
+          "to": { "type": "string", "description": "purl of the package it needs" }
+        }
+      }
+    },
+    "vulnerabilities": {
+      "description": "Every known vulnerability found in the asset's packages.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "aliases", "severity", "cvss", "epss", "epss_percentile", "kev", "risk", "description", "url"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "description": "CVE-… or GHSA-…" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "severity": { "enum": ["Critical", "High", "Medium", "Low", "Negligible", "Unknown"] },
+          "cvss": { "type": ["number", "null"], "minimum": 0, "maximum": 10 },
+          "epss": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Chance of exploitation in the next 30 days" },
+          "epss_percentile": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "kev": { "type": "boolean", "description": "On CISA's Known Exploited Vulnerabilities list" },
+          "risk": { "type": "number", "minimum": 0, "maximum": 100, "description": "Grype's risk score" },
+          "description": { "type": "string" },
+          "url": { "type": "string" }
+        }
+      }
+    },
+    "affects": {
+      "description": "Which vulnerability exists in which package.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["vuln_id", "purl", "fixed_in", "fix_state"],
+        "additionalProperties": false,
+        "properties": {
+          "vuln_id": { "type": "string" },
+          "purl": { "type": "string" },
+          "fixed_in": { "type": ["string", "null"], "description": "First version with the fix, if there is one" },
+          "fix_state": { "enum": ["fixed", "not-fixed", "wont-fix", "unknown"] }
+        }
+      }
+    }
+  }
+}
